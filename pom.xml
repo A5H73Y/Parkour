@@ -238,6 +238,15 @@
 								<exclude>com/cryptomorin/xseries/NoteBlockMusic*</exclude>
 							</excludes>
 						</filter>
+						<!-- GuiView is replaced by Parkour's patched copy (src/main/java/de/themoep/inventorygui),
+						     which removes the leaking static VIEWS cache. Exclude the library's version so the
+						     patched class is always the one in the jar. -->
+						<filter>
+							<artifact>de.themoep:inventorygui</artifact>
+							<excludes>
+								<exclude>de/themoep/inventorygui/GuiView.class</exclude>
+							</excludes>
+						</filter>
 					</filters>
 					<artifactSet>
 						<excludes>

@@ -4,6 +4,11 @@ import de.themoep.inventorygui.GuiPageElement;
 import de.themoep.inventorygui.InventoryGui;
 import io.github.a5h73y.parkour.Parkour;
 import io.github.a5h73y.parkour.other.AbstractPluginReceiver;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -14,6 +19,13 @@ import org.bukkit.inventory.ItemStack;
 public class ParkourGuiManager extends AbstractPluginReceiver {
 
 	private static final String PARKOUR_TITLE_PREFIX = "Parkour - ";
+
+	/**
+	 * Every GUI Parkour has created for an online player.
+	 * InventoryGui registers Bukkit listeners for a GUI when it is drawn and only unregisters them in destroy(),
+	 * so the GUIs are tracked here to make sure none of them (or the Player they reference) outlive the player.
+	 */
+	private final Map<UUID, List<InventoryGui>> playerGuis = new ConcurrentHashMap<>();
 
 	public ParkourGuiManager(final Parkour parkour) {
 		super(parkour);
@@ -41,6 +53,22 @@ public class ParkourGuiManager extends AbstractPluginReceiver {
 		gui.addElement(new GuiPageElement('4', new ItemStack(Material.BOOK),
 				GuiPageElement.PageAction.LAST, "Go to last page (%pages%)"));
 
+		playerGuis.computeIfAbsent(player.getUniqueId(), uuid -> new ArrayList<>()).add(gui);
 		gui.show(player);
+	}
+
+	/**
+	 * Destroy every Parkour GUI created for the player and clear the player's InventoryGui history.
+	 * Called when the player leaves the server, so no GUI listener or static history entry keeps the Player.
+	 *
+	 * @param player leaving player
+	 */
+	public void destroyPlayerGuis(Player player) {
+		List<InventoryGui> guis = playerGuis.remove(player.getUniqueId());
+		if (guis != null) {
+			// destroy() is safe to call on a GUI that has already been closed / destroyed
+			guis.forEach(InventoryGui::destroy);
+		}
+		InventoryGui.clearHistory(player);
 	}
 }
