@@ -2,11 +2,11 @@ package io.github.a5h73y.parkour.plugin;
 
 import io.github.a5h73y.parkour.Parkour;
 import io.github.a5h73y.parkour.type.player.PlayerConfig;
+import io.github.a5h73y.parkour.utility.PlayerUtils;
 import java.util.ArrayList;
 import java.util.List;
 import net.milkbowl.vault.economy.AbstractEconomy;
 import net.milkbowl.vault.economy.EconomyResponse;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 
 public class ParkoinsVault extends AbstractEconomy {
@@ -54,7 +54,7 @@ public class ParkoinsVault extends AbstractEconomy {
 
 	@Override
 	public boolean hasAccount(String playerName) {
-		OfflinePlayer player = Bukkit.getOfflinePlayer(playerName);
+		OfflinePlayer player = PlayerUtils.findPlayer(playerName);
 		return PlayerConfig.hasPlayerConfig(player);
 	}
 
@@ -181,7 +181,7 @@ public class ParkoinsVault extends AbstractEconomy {
 	}
 
 	private PlayerConfig getPlayerConfig(String playerName) {
-		OfflinePlayer player = Bukkit.getOfflinePlayer(playerName);
+		OfflinePlayer player = PlayerUtils.findPlayer(playerName);
 		return parkour.getConfigManager().getPlayerConfig(player);
 	}
 	

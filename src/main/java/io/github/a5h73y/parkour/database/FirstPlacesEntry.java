@@ -16,7 +16,12 @@ public class FirstPlacesEntry {
 
     public String getPlayerName() {
         if (playerName == null) {
-            playerName = PlayerUtils.findPlayerName(this.playerId);
+            String name = PlayerUtils.findPlayerName(this.playerId);
+            // don't keep "Unknown Player", the name may be found later (e.g. by the Floodgate lookup)
+            if (PlayerNameIndex.UNKNOWN_PLAYER.equals(name)) {
+                return name;
+            }
+            playerName = name;
         }
         return playerName;
     }

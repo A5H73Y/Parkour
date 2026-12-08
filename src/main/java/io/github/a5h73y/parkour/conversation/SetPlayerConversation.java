@@ -2,6 +2,7 @@ package io.github.a5h73y.parkour.conversation;
 
 import io.github.a5h73y.parkour.Parkour;
 import io.github.a5h73y.parkour.conversation.other.ParkourConversation;
+import io.github.a5h73y.parkour.utility.PlayerUtils;
 import io.github.a5h73y.parkour.utility.ValidationUtils;
 import java.util.List;
 import org.bukkit.Bukkit;
@@ -69,7 +70,7 @@ public class SetPlayerConversation extends ParkourConversation {
             String targetPlayerName = (String) context.getSessionData(SESSION_TARGET_PLAYER_NAME);
             String setOption = (String) context.getSessionData("setOption");
             Player player = Bukkit.getPlayer(playerName);
-            OfflinePlayer targetPlayer = Bukkit.getOfflinePlayer(targetPlayerName);
+            OfflinePlayer targetPlayer = PlayerUtils.findPlayer(targetPlayerName);
 
             Parkour parkour = Parkour.getInstance();
             Bukkit.getScheduler().runTaskAsynchronously(parkour, () ->

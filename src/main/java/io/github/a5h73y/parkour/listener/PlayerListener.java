@@ -6,6 +6,7 @@ import io.github.a5h73y.parkour.type.player.PlayerConfig;
 import io.github.a5h73y.parkour.type.player.session.ParkourSession;
 import io.github.a5h73y.parkour.utility.PlayerUtils;
 import io.github.a5h73y.parkour.utility.TranslationUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.entity.Damageable;
@@ -209,6 +210,9 @@ public class PlayerListener extends AbstractPluginReceiver implements Listener {
             return;
         }
 
+        // remember the player's current name, Parkour only stores UUIDs elsewhere
+        parkour.getDatabaseManager().getPlayerNameIndex().recordPlayer(player, false);
+
         PlayerConfig playerConfig = parkour.getConfigManager().getPlayerConfig(player);
 
         if (!playerConfig.hasExistingSessionCourseName()) {
@@ -262,6 +266,16 @@ public class PlayerListener extends AbstractPluginReceiver implements Listener {
         Player player = event.getPlayer();
 
         parkour.getPlayerManager().teardownParkourPlayer(player);
+
+        // covers players whose Parkour data was created during this session
+        if (PlayerConfig.hasPlayerConfig(player)) {
+            parkour.getDatabaseManager().getPlayerNameIndex().recordPlayer(player, true);
+        }
+
+        // Destroy the player's Parkour GUIs so no GUI listener / InventoryGui history keeps the Player in memory.
+        // Repeated on the next tick: InventoryGui#show may have scheduled a delayed open which runs after the quit.
+        parkour.getGuiManager().destroyPlayerGuis(player);
+        Bukkit.getScheduler().runTask(parkour, () -> parkour.getGuiManager().destroyPlayerGuis(player));
 
         if (parkour.getParkourConfig().getBoolean("Other.OnPlayerBan.ResetParkourInfo")
                 && player.isBanned()) {

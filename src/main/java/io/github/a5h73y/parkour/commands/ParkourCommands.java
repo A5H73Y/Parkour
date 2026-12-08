@@ -10,6 +10,7 @@ import io.github.a5h73y.parkour.gui.impl.JoinAllGui;
 import io.github.a5h73y.parkour.other.AbstractPluginReceiver;
 import io.github.a5h73y.parkour.type.course.CourseConfig;
 import io.github.a5h73y.parkour.utility.MaterialUtils;
+import io.github.a5h73y.parkour.utility.PlayerUtils;
 import io.github.a5h73y.parkour.utility.PluginUtils;
 import io.github.a5h73y.parkour.utility.StringUtils;
 import io.github.a5h73y.parkour.utility.TranslationUtils;
@@ -26,7 +27,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -214,7 +214,7 @@ public class ParkourCommands extends AbstractPluginReceiver implements CommandEx
             case "info":
             case "player":
                 parkour.getPlayerManager().displayParkourInfo(player,
-                        args.length <= 1 ? (OfflinePlayer) sender : Bukkit.getOfflinePlayer(args[1]));
+                        args.length <= 1 ? (OfflinePlayer) sender : PlayerUtils.findPlayer(args[1]));
                 break;
 
             case "invite":

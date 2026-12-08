@@ -12,6 +12,7 @@ import io.github.a5h73y.parkour.Parkour;
 import io.github.a5h73y.parkour.configuration.impl.DefaultConfig;
 import io.github.a5h73y.parkour.type.CacheableParkourManager;
 import io.github.a5h73y.parkour.type.Initializable;
+import io.github.a5h73y.parkour.type.player.PlayerConfig;
 import io.github.a5h73y.parkour.utility.PluginUtils;
 import io.github.a5h73y.parkour.utility.TranslationUtils;
 import io.github.a5h73y.parkour.utility.ValidationUtils;
@@ -23,8 +24,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -49,6 +53,7 @@ public class DatabaseManager extends CacheableParkourManager implements Initiali
     private final Object databaseLock = new Object();
     private final Map<String, Integer> courseIdCache = new ConcurrentHashMap<>();
     private final Map<String, List<TimeEntry>> resultsCache = new ConcurrentHashMap<>();
+    private final PlayerNameIndex playerNameIndex = new PlayerNameIndex(this);
 
     public DatabaseManager(final Parkour parkour) {
         super(parkour);
@@ -797,6 +802,16 @@ public class DatabaseManager extends CacheableParkourManager implements Initiali
     @Override
     public void initialize() {
         recreateAllCourses(false);
+        initializePlayerNames();
+    }
+
+    /**
+     * Get the index of player names known to Parkour.
+     *
+     * @return player name index
+     */
+    public PlayerNameIndex getPlayerNameIndex() {
+        return playerNameIndex;
     }
 
     @Override
@@ -845,6 +860,7 @@ public class DatabaseManager extends CacheableParkourManager implements Initiali
         try {
             database.update(readContentsOfResource(sqlResourcePrefix + "course.sql"));
             database.update(readContentsOfResource(sqlResourcePrefix + "time.sql"));
+            database.update(readContentsOfResource(sqlResourcePrefix + "player.sql"));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -869,6 +885,136 @@ public class DatabaseManager extends CacheableParkourManager implements Initiali
     private void logSqlException(SQLException e) {
         PluginUtils.log("[SQL] Error occurred: " + e.getMessage(), 2);
         e.printStackTrace();
+    }
+
+    /**
+     * Load the stored player names, record the online players' names
+     * and start the background backfill of names that are still missing.
+     */
+    private void initializePlayerNames() {
+        playerNameIndex.load(loadPlayerNames());
+
+        Bukkit.getOnlinePlayers().stream()
+                .filter(PlayerConfig::hasPlayerConfig)
+                .forEach(player -> playerNameIndex.recordPlayer(player, true));
+
+        // UUIDs of player files, as the folder is read before going async
+        List<String> playerFileIds = new ArrayList<>();
+        for (String fileName : parkour.getConfigManager().getAllPlayerUuids()) {
+            if (ValidationUtils.isUuidFormat(fileName)) {
+                playerFileIds.add(fileName.replace("-", ""));
+            }
+        }
+
+        Bukkit.getScheduler().runTaskAsynchronously(parkour, () -> {
+            Set<String> playerIds = new LinkedHashSet<>(getAllTimePlayerIds());
+            playerIds.addAll(playerFileIds);
+            playerNameIndex.backfill(playerIds);
+        });
+    }
+
+    /**
+     * Load every stored player name, oldest lastSeen first (names that were never seen joining come first).
+     */
+    private Map<String, String> loadPlayerNames() {
+        Map<String, String> names = new LinkedHashMap<>();
+        synchronized (databaseLock) {
+            try (PreparedStatement statement = getDatabaseConnection().prepareStatement(
+                    "SELECT playerId, name FROM player ORDER BY lastSeen")) {
+                ResultSet resultSet = statement.executeQuery();
+                while (resultSet.next()) {
+                    names.put(resultSet.getString("playerId"), resultSet.getString("name"));
+                }
+                resultSet.close();
+            } catch (SQLException e) {
+                logSqlException(e);
+            }
+        }
+        return names;
+    }
+
+    private List<String> getAllTimePlayerIds() {
+        List<String> playerIds = new ArrayList<>();
+        synchronized (databaseLock) {
+            try (PreparedStatement statement = getDatabaseConnection().prepareStatement(
+                    "SELECT DISTINCT playerId FROM time")) {
+                ResultSet resultSet = statement.executeQuery();
+                while (resultSet.next()) {
+                    playerIds.add(resultSet.getString("playerId"));
+                }
+                resultSet.close();
+            } catch (SQLException e) {
+                logSqlException(e);
+            }
+        }
+        return playerIds;
+    }
+
+    /**
+     * Insert or replace the player's name, seen now. A single atomic upsert, so concurrent writes
+     * (including from other servers sharing a MySQL database) can't fail on a duplicate key.
+     * Dispatched to the async scheduler.
+     *
+     * @param playerId database player id
+     * @param name player name
+     */
+    void savePlayerName(String playerId, String name) {
+        String upsert = database instanceof MySQL
+                ? "INSERT INTO player (playerId, name, lastSeen) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                    + "ON DUPLICATE KEY UPDATE name = VALUES(name), lastSeen = VALUES(lastSeen);"
+                : "INSERT INTO player (playerId, name, lastSeen) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                    + "ON CONFLICT(playerId) DO UPDATE SET name = excluded.name, lastSeen = excluded.lastSeen;";
+
+        runAsync(() -> {
+            synchronized (databaseLock) {
+                try (PreparedStatement statement = getDatabaseConnection().prepareStatement(upsert)) {
+                    statement.setString(1, playerId);
+                    statement.setString(2, name);
+                    statement.executeUpdate();
+                } catch (SQLException e) {
+                    logSqlException(e);
+                }
+            }
+        });
+    }
+
+    /**
+     * Insert names found outside of a join, without replacing any stored name. Dispatched to the async scheduler.
+     *
+     * @param names database player id to name
+     */
+    void savePlayerNamesIfAbsent(Map<String, String> names) {
+        runAsync(() -> savePlayerNamesIfAbsentNow(names));
+    }
+
+    /**
+     * Insert names found outside of a join, without replacing any stored name (lastSeen stays empty).
+     * Blocking, call off the main thread.
+     *
+     * @param names database player id to name
+     */
+    void savePlayerNamesIfAbsentNow(Map<String, String> names) {
+        String insert = (database instanceof MySQL ? "INSERT IGNORE" : "INSERT OR IGNORE")
+                + " INTO player (playerId, name) VALUES (?, ?);";
+
+        synchronized (databaseLock) {
+            try (PreparedStatement statement = getDatabaseConnection().prepareStatement(insert)) {
+                for (Map.Entry<String, String> entry : names.entrySet()) {
+                    statement.setString(1, entry.getKey());
+                    statement.setString(2, entry.getValue());
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+            } catch (SQLException e) {
+                logSqlException(e);
+            }
+        }
+    }
+
+    private void runAsync(Runnable task) {
+        if (parkour.isEnabled()) {
+            Bukkit.getScheduler().runTaskAsynchronously(parkour, task);
+        }
     }
 
     /**

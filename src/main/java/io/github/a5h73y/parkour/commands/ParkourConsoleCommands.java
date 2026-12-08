@@ -146,7 +146,7 @@ public class ParkourConsoleCommands extends AbstractPluginReceiver implements Co
                     return false;
                 }
 
-                parkour.getPlayerManager().displayParkourInfo(commandSender, Bukkit.getOfflinePlayer(args[1]));
+                parkour.getPlayerManager().displayParkourInfo(commandSender, PlayerUtils.findPlayer(args[1]));
                 break;
 
             case "join":
