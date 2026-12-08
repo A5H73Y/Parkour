@@ -1086,7 +1086,7 @@ public class PlayerManager extends AbstractPluginReceiver implements Initializab
 	 * @param args command arguments
 	 */
 	public void processSetCommand(CommandSender commandSender, String... args) {
-		OfflinePlayer targetPlayer = Bukkit.getOfflinePlayer(args[1]);
+		OfflinePlayer targetPlayer = PlayerUtils.findPlayer(args[1]);
 
 		if (!PlayerConfig.hasPlayerConfig(targetPlayer)) {
 			TranslationUtils.sendTranslation(ERROR_UNKNOWN_PLAYER, commandSender);
@@ -1708,7 +1708,7 @@ public class PlayerManager extends AbstractPluginReceiver implements Initializab
 
 	@Override
 	public void processCommand(@NotNull CommandSender commandSender, String... args) {
-		processCommand(commandSender, Bukkit.getOfflinePlayer(args[1]), args[0], args[2]);
+		processCommand(commandSender, PlayerUtils.findPlayer(args[1]), args[0], args[2]);
 	}
 
 	/**

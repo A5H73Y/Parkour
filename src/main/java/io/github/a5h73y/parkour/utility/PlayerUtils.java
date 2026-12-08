@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import com.cryptomorin.xseries.XPotion;
 import io.github.a5h73y.parkour.Parkour;
+import io.github.a5h73y.parkour.database.DatabaseManager;
+import io.github.a5h73y.parkour.database.PlayerNameIndex;
 import io.github.a5h73y.parkour.type.player.session.ParkourSession;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -223,14 +225,20 @@ public class PlayerUtils {
 	}
 
 	/**
-	 * Find Player's name by UUID.
-	 * @param uuid uuid
-	 * @return player name
+	 * Find Player's name by their database id (UUID without dashes).
+	 * Uses the online player, then Parkour's stored name, then the server's cached name.
+	 *
+	 * @param uuid database player id
+	 * @return player name, or "Unknown Player"
 	 */
 	@NotNull
 	public static String findPlayerName(String uuid) {
+		DatabaseManager databaseManager = Parkour.getInstance().getDatabaseManager();
+		if (databaseManager != null) {
+			return databaseManager.getPlayerNameIndex().resolveName(uuid);
+		}
 		OfflinePlayer player = findDatabasePlayer(uuid);
-		return player.getName() != null ? player.getName() : "Unknown Player";
+		return player.getName() != null ? player.getName() : PlayerNameIndex.UNKNOWN_PLAYER;
 	}
 
 	/**
@@ -242,15 +250,35 @@ public class PlayerUtils {
 		return Bukkit.getOfflinePlayer(UUID.fromString(padPlayerUuid(uuid)));
 	}
 
+	/**
+	 * Find OfflinePlayer by UUID or name.
+	 * A name is matched against the online players, then Parkour's stored names (case-insensitive,
+	 * including Floodgate prefixes such as "."), and only then looked up by the server.
+	 * The server's lookup falls back to an offline-mode UUID for unknown names (always the case for
+	 * Bedrock names), so it is only used when Parkour doesn't know the name.
+	 *
+	 * @param playerId player UUID or name
+	 * @return matching Player
+	 */
 	public static OfflinePlayer findPlayer(String playerId) {
-		OfflinePlayer result;
 		if (ValidationUtils.isUuidFormat(playerId)) {
-			result = Bukkit.getOfflinePlayer(UUID.fromString(playerId));
-		} else {
-			result = Bukkit.getOfflinePlayer(playerId);
+			return Bukkit.getOfflinePlayer(UUID.fromString(playerId));
 		}
 
-		return result;
+		Player onlinePlayer = Bukkit.getPlayerExact(playerId);
+		if (onlinePlayer != null) {
+			return onlinePlayer;
+		}
+
+		DatabaseManager databaseManager = Parkour.getInstance().getDatabaseManager();
+		if (databaseManager != null) {
+			String storedId = databaseManager.getPlayerNameIndex().findPlayerId(playerId);
+			if (storedId != null) {
+				return findDatabasePlayer(storedId);
+			}
+		}
+
+		return Bukkit.getOfflinePlayer(playerId);
 	}
 
 	/**

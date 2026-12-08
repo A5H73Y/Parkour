@@ -9,6 +9,7 @@ import static org.bukkit.Bukkit.getServer;
 
 import io.github.a5h73y.parkour.Parkour;
 import io.github.a5h73y.parkour.type.course.CourseConfig;
+import io.github.a5h73y.parkour.utility.PlayerUtils;
 import io.github.a5h73y.parkour.utility.PluginUtils;
 import io.github.a5h73y.parkour.utility.TranslationUtils;
 import io.github.a5h73y.parkour.utility.ValidationUtils;
@@ -293,7 +294,7 @@ public class EconomyApi extends PluginWrapper {
 			return;
 		}
 
-		OfflinePlayer targetPlayer = Bukkit.getOfflinePlayer(args[2]);
+		OfflinePlayer targetPlayer = PlayerUtils.findPlayer(args[2]);
 
 		if (!economy.hasAccount(targetPlayer)) {
 			TranslationUtils.sendTranslation(ERROR_UNKNOWN_PLAYER, commandSender);
@@ -321,7 +322,7 @@ public class EconomyApi extends PluginWrapper {
 			return;
 		}
 
-		OfflinePlayer targetPlayer = Bukkit.getOfflinePlayer(args[2]);
+		OfflinePlayer targetPlayer = PlayerUtils.findPlayer(args[2]);
 
 		if (!economy.hasAccount(targetPlayer)) {
 			TranslationUtils.sendTranslation(ERROR_UNKNOWN_PLAYER, commandSender);
@@ -349,7 +350,7 @@ public class EconomyApi extends PluginWrapper {
 			return;
 		}
 
-		OfflinePlayer targetPlayer = Bukkit.getOfflinePlayer(args[2]);
+		OfflinePlayer targetPlayer = PlayerUtils.findPlayer(args[2]);
 
 		if (!economy.hasAccount(targetPlayer)) {
 			TranslationUtils.sendTranslation(ERROR_UNKNOWN_PLAYER, commandSender);

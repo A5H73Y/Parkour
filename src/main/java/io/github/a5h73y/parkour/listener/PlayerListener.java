@@ -210,6 +210,9 @@ public class PlayerListener extends AbstractPluginReceiver implements Listener {
             return;
         }
 
+        // remember the player's current name, Parkour only stores UUIDs elsewhere
+        parkour.getDatabaseManager().getPlayerNameIndex().recordPlayer(player, false);
+
         PlayerConfig playerConfig = parkour.getConfigManager().getPlayerConfig(player);
 
         if (!playerConfig.hasExistingSessionCourseName()) {
@@ -263,6 +266,11 @@ public class PlayerListener extends AbstractPluginReceiver implements Listener {
         Player player = event.getPlayer();
 
         parkour.getPlayerManager().teardownParkourPlayer(player);
+
+        // covers players whose Parkour data was created during this session
+        if (PlayerConfig.hasPlayerConfig(player)) {
+            parkour.getDatabaseManager().getPlayerNameIndex().recordPlayer(player, true);
+        }
 
         // Destroy the player's Parkour GUIs so no GUI listener / InventoryGui history keeps the Player in memory.
         // Repeated on the next tick: InventoryGui#show may have scheduled a delayed open which runs after the quit.
