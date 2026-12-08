@@ -25,6 +25,7 @@ import com.cryptomorin.xseries.XPotion;
 import io.github.a5h73y.parkour.Parkour;
 import io.github.a5h73y.parkour.commands.CommandProcessor;
 import io.github.a5h73y.parkour.conversation.SetPlayerConversation;
+import io.github.a5h73y.parkour.database.DatabaseManager;
 import io.github.a5h73y.parkour.event.ParkourCheckpointEvent;
 import io.github.a5h73y.parkour.event.ParkourDeathEvent;
 import io.github.a5h73y.parkour.event.ParkourFinishEvent;
@@ -977,8 +978,13 @@ public class PlayerManager extends AbstractPluginReceiver implements Initializab
 		}
 
 		PlayerConfig playerConfig = PlayerConfig.getConfig(targetPlayer);
-		ParkourSession session = parkour.getParkourSessionManager().getParkourSession(targetPlayer.getPlayer());
-		TranslationUtils.sendHeading(targetPlayer.getName() + "'s information", commandSender);
+		// the target may be offline: only online players can have a session
+		Player onlineTarget = targetPlayer.getPlayer();
+		ParkourSession session = onlineTarget != null
+				? parkour.getParkourSessionManager().getParkourSession(onlineTarget) : null;
+		// getName() is null for offline players the server no longer has cached, use Parkour's stored name
+		String targetName = PlayerUtils.findPlayerName(DatabaseManager.getPlayerId(targetPlayer));
+		TranslationUtils.sendHeading(targetName + "'s information", commandSender);
 
 		if (session != null) {
 			sendValue(commandSender, "Course", session.getCourse().getName());
